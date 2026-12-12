@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minhas vendas · Emagrecentro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-firestore-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--ink:#2A2230;--plum:#3B1F3A;--rose:#C94872;--blush:#FBF3F5;--line:#E8D9DE;--ok:#2E8B6E;--mut:#7A6B76}
+*{box-sizing:border-box}
+body{margin:0;background:var(--blush);color:var(--ink);font:16px/1.45 'DM Sans',system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:20px 16px 48px}
+h1{font:600 22px 'Fraunces',Georgia,serif;margin:8px 0 4px;color:var(--plum)}
+p.sub{margin:0 0 20px;color:var(--mut)}
+label{display:block;font-weight:500;margin:14px 0 6px}
+input,select,button{font:inherit;width:100%;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:3px solid #C9487255;border-color:var(--rose)}
+button{background:var(--plum);color:#fff;border:0;font-weight:700;margin-top:18px;cursor:pointer}
+button.sec{background:transparent;color:var(--plum);border:1px solid var(--plum)}
+button.link{background:none;color:var(--mut);font-weight:400;text-decoration:underline;margin-top:28px;width:auto;padding:4px 0}
+.erro{color:#B3261E;margin-top:12px}.ok{color:var(--ok)}
+.total{font:600 46px/1.05 'Fraunces',Georgia,serif;color:var(--plum);margin:6px 0 2px}
+.mut{color:var(--mut);font-size:14px}
+.track{position:relative;height:14px;background:#EBDDE2;border-radius:8px;margin:22px 0 10px}
+.fill{height:100%;background:var(--rose);border-radius:8px}
+.tick{position:absolute;top:-5px;width:3px;height:24px;background:var(--plum);border-radius:2px}
+.metas div{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.metas .bat{color:var(--ok);font-weight:700}
+h2{font:600 18px 'Fraunces',Georgia,serif;color:var(--plum);margin:28px 0 6px}
+.item{padding:12px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
+.item b{display:block}.item .v{font-weight:700;white-space:nowrap}
+.row{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-bottom:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:14px}
+.row input,.row3 input{padding:10px 8px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+
+<!-- TELA DA VENDEDORA -->
+<section id="entrar">
+  <h1>Minhas vendas</h1>
+  <p class="sub">Escolha seu nome e digite seu PIN.</p>
+  <label for="nome">Seu nome</label>
+  <select id="nome"><option value="">Carregando…</option></select>
+  <label for="pin">PIN</label>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+  <button id="btnEntrar">Ver minhas vendas</button>
+  <div id="erroEntrar" class="erro"></div>
+  <button class="link" id="btnAdm">Área da administradora</button>
+</section>
+
+<section id="painel" class="hide">
+  <h1 id="ola"></h1>
+  <select id="mesSel" aria-label="Mês"></select>
+  <div class="total" id="total"></div>
+  <div class="mut" id="resumo"></div>
+  <div id="metaBox"></div>
+  <h2>Clientes que fecharam</h2>
+  <div id="lista"></div>
+  <button class="sec" id="btnSair">Sair</button>
+</section>
+
+<!-- ÁREA DA ADMINISTRADORA -->
+<section id="adm" class="hide">
+  <h1>Administradora</h1>
+  <p class="sub">Cadastre a equipe e envie a planilha de vendas.</p>
+  <div id="admLogin">
+    <label for="admPin">PIN da administradora</label>
+    <input id="admPin" type="password" inputmode="numeric" autocomplete="off">
+    <button id="btnAdmEntrar">Entrar</button>
+    <div id="erroAdm" class="erro"></div>
+  </div>
+  <div id="admCorpo" class="hide">
+    <h2>Equipe</h2>
+    <p class="mut">Nome igual ao da coluna Vendedor da planilha. Metas em reais (deixe 0 se não houver).</p>
+    <div id="equipe"></div>
+    <button class="sec" id="btnAddLinha">Adicionar vendedora</button>
+    <button id="btnSalvarEquipe">Salvar equipe</button>
+    <h2>Atualizar vendas</h2>
+    <label for="mesIn">Mês das vendas</label>
+    <input id="mesIn" type="month">
+    <label for="arq">Planilha de vendas (.csv ou .xlsx)</label>
+    <input id="arq" type="file" accept=".csv,.xlsx,.xls">
+    <button id="btnEnviar">Atualizar vendas</button>
+    <div id="msgAdm" class="mut" style="margin-top:14px"></div>
+  </div>
+  <button class="link" id="btnVoltar">Voltar</button>
+</section>
+
+</main>
+<script>
+/* ===== CONFIGURAÇÃO ===== */
+// Cole aqui a configuração do seu projeto Firebase (Configurações do projeto > Seus apps)
+const firebaseConfig = {
+  apiKey: "COLE_AQUI",
+  authDomain: "COLE_AQUI",
+  projectId: "COLE_AQUI",
+  appId: "COLE_AQUI"
+};
+// Troque pelo PIN que só você vai usar
+const ADMIN_PIN = "123456";
+
+/* ===== BASE ===== */
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const $ = id => document.getElementById(id);
+const brl = n => Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm = s => String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/gi,' ').toLowerCase().replace(/\s+/g,' ').trim();
+async function chave(nome, pin){
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm(nome)+':'+pin));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32);
+}
+const fmtMes = m => { const [a,mm]=m.split('-'); return ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][+mm-1]+' de '+a; };
+function mostrar(id){ ['entrar','painel','adm'].forEach(s=>$(s).classList.toggle('hide',s!==id)); window.scrollTo(0,0); }
+
+/* ===== VENDEDORA ===== */
+let sessao = null;
+async function carregarLista(){
+  try{
+    const d = await db.collection('publico').doc('lista').get();
+    const nomes = d.exists ? d.data().nomes : [];
+    $('nome').innerHTML = '<option value="">Escolha seu nome</option>' + nomes.map(n=>`<option>${esc(n)}</option>`).join('');
+  }catch(e){ $('nome').innerHTML='<option value="">Não foi possível carregar</option>'; }
+}
+$('btnEntrar').onclick = async () => {
+  const nome = $('nome').value, pin = $('pin').value.trim();
+  $('erroEntrar').textContent = '';
+  if(!nome || !pin){ $('erroEntrar').textContent='Escolha seu nome e digite o PIN.'; return; }
+  try{
+    const k = await chave(nome, pin);
+    const m = await db.collection('publico').doc('meses').get();
+    const meses = (m.exists ? m.data().lista : []).sort().reverse();
+    for(const mes of meses){
+      const d = await db.collection('resumos').doc(mes+'_'+k).get();
+      if(d.exists){ sessao = {nome, k, meses}; $('pin').value=''; await abrirMes(mes); return; }
+    }
+    $('erroEntrar').textContent = 'PIN incorreto, ou ainda não há vendas lançadas para você.';
+  }catch(e){ $('erroEntrar').textContent='Sem conexão. Tente de novo.'; }
+};
+async function abrirMes(mes){
+  const d = await db.collection('resumos').doc(mes+'_'+sessao.k).get();
+  const meses = sessao.meses;
+  $('mesSel').innerHTML = meses.map(x=>`<option value="${x}" ${x===mes?'selected':''}>${fmtMes(x)}</option>`).join('');
+  if(!d.exists){ $('total').textContent=brl(0); $('lista').innerHTML='<p class="mut">Sem lançamentos neste mês.</p>'; mostrar('painel'); return; }
+  const r = d.data();
+  $('ola').textContent = 'Olá, ' + r.nome;
+  $('total').textContent = brl(r.total);
+  const up = r.atualizadoEm ? new Date(r.atualizadoEm).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+  $('resumo').textContent = `${r.vendas.length} lançamento(s) · atualizado em ${up}`;
+  const metas = (r.metas||[]).map(Number);
+  const nomes = ['Meta 1','Meta 2','Meta 3','Meta master'];
+  const ativas = metas.map((v,i)=>({v,n:nomes[i]})).filter(x=>x.v>0);
+  if(ativas.length){
+    const max = Math.max(...ativas.map(x=>x.v));
+    $('metaBox').innerHTML =
+      `<div class="track"><div class="fill" style="width:${Math.min(100,r.total/max*100)}%"></div>`+
+      ativas.map(x=>`<span class="tick" style="left:calc(${x.v/max*100}% - 2px)"></span>`).join('')+`</div>`+
+      `<div class="metas">`+ativas.map(x=>{
+        const falta = x.v - r.total;
+        return `<div><span>${x.n} · ${brl(x.v)}</span>`+(falta<=0?`<span class="bat">Batida</span>`:`<span>Falta ${brl(falta)}</span>`)+`</div>`;
+      }).join('')+`</div>`;
+  } else $('metaBox').innerHTML='';
+  const vs = [...r.vendas].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  $('lista').innerHTML = vs.length ? vs.map(v=>`<div class="item"><div><b>${esc(v.cliente||'(sem nome)')}</b><span class="mut">${esc(v.item)} · ${v.data?v.data.split('-').reverse().join('/'):''}${v.novo?' · '+esc(v.novo):''}</span></div><div class="v">${brl(v.valor)}</div></div>`).join('') : '<p class="mut">Nenhuma venda ainda neste mês.</p>';
+  mostrar('painel');
+}
+$('mesSel').onchange = e => abrirMes(e.target.value);
+$('btnSair').onclick = () => { sessao=null; mostrar('entrar'); };
+
+/* ===== ADMINISTRADORA ===== */
+$('btnAdm').onclick = () => { mostrar('adm'); };
+$('btnVoltar').onclick = () => { mostrar('entrar'); carregarLista(); };
+$('btnAdmEntrar').onclick = async () => {
+  if($('admPin').value !== ADMIN_PIN){ $('erroAdm').textContent='PIN incorreto.'; return; }
+  $('admLogin').classList.add('hide'); $('admCorpo').classList.remove('hide');
+  $('mesIn').value = new Date().toISOString().slice(0,7);
+  const d = await db.collection('admin').doc('equipe').get();
+  (d.exists ? d.data().linhas : [{}]).forEach(addLinha);
+};
+function addLinha(l={}){
+  const el = document.createElement('div');
+  el.className = 'linha';
+  el.innerHTML = `<div class="row"><input class="n" placeholder="Nome (igual à planilha)" value="${esc(l.nome||'')}"><input class="p" placeholder="PIN" inputmode="numeric" value="${esc(l.pin||'')}"></div>`+
+    `<div class="row3">${[0,1,2,3].map(i=>`<input class="m" inputmode="decimal" placeholder="${['Meta 1','Meta 2','Meta 3','Master'][i]}" value="${(l.metas&&l.metas[i])||''}">`).join('')}</div>`;
+  $('equipe').appendChild(el);
+}
+$('btnAddLinha').onclick = () => addLinha();
+function lerEquipe(){
+  return [...document.querySelectorAll('.linha')].map(el=>({
+    nome: el.querySelector('.n').value.trim(),
+    pin: el.querySelector('.p').value.trim(),
+    metas: [...el.querySelectorAll('.m')].map(i=>parseFloat(String(i.value).replace(/\./g,'').replace(',','.'))||0)
+  })).filter(l=>l.nome);
+}
+$('btnSalvarEquipe').onclick = async () => {
+  const linhas = lerEquipe();
+  if(linhas.some(l=>l.pin.length<4)){ $('msgAdm').textContent='Cada vendedora precisa de um PIN com pelo menos 4 números.'; return; }
+  await db.collection('admin').doc('equipe').set({linhas});
+  await db.collection('publico').doc('lista').set({nomes: linhas.map(l=>l.nome)});
+  $('msgAdm').innerHTML = '<span class="ok">Equipe salva.</span>';
+};
+function numero(v){
+  if(typeof v==='number') return v;
+  const n = parseFloat(String(v).replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.'));
+  return isFinite(n) ? n : NaN;
+}
+function lerPlanilha(wb){
+  for(const sn of wb.SheetNames){
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''});
+    const hi = rows.findIndex(r=>r.some(c=>norm(c)==='vendedor') && r.some(c=>norm(c)==='valor total'));
+    if(hi<0) continue;
+    const h = rows[hi].map(norm), col = k => h.findIndex(x=>x.includes(k));
+    const c = {data:col('data'),ctr:col('contrato'),item:col('item'),vend:h.indexOf('vendedor'),cli:col('cliente'),novo:col('novo'),val:h.indexOf('valor total')};
+    const out = [];
+    for(const r of rows.slice(hi+1)){
+      const vend = String(r[c.vend]??'').trim(), valor = numero(r[c.val]);
+      if(!vend || !isFinite(valor) || valor===0) continue;
+      let data = r[c.data];
+      if(data instanceof Date) data = new Date(data.getTime()+43200000).toISOString().slice(0,10);
+      else { const m = String(data).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); data = m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : ''; }
+      out.push({vend, data, contrato:String(r[c.ctr]??''), item:String(r[c.item]??'').trim(), cliente:String(r[c.cli]??'').trim(), novo:String(r[c.novo]??'').trim(), valor});
+    }
+    return out;
+  }
+  return null;
+}
+$('btnEnviar').onclick = async () => {
+  const f = $('arq').files[0], mes = $('mesIn').value, msg = $('msgAdm');
+  if(!f || !mes){ msg.textContent='Escolha o mês e a planilha.'; return; }
+  const equipe = lerEquipe();
+  if(!equipe.length){ msg.textContent='Cadastre e salve a equipe primeiro.'; return; }
+  msg.textContent = 'Lendo a planilha…';
+  try{
+    const ehCsv = /\.csv$/i.test(f.name);
+    const wb = ehCsv ? XLSX.read(await f.text(), {type:'string', raw:true})
+                     : XLSX.read(await f.arrayBuffer(), {type:'array', cellDates:true});
+    const vendas = lerPlanilha(wb);
+    if(!vendas){ msg.textContent='Não achei as colunas Vendedor e Valor total nessa planilha.'; return; }
+    const batch = db.batch(), agora = Date.now(), usados = new Set(), linhasMsg = [];
+    for(const p of equipe){
+      const minhas = vendas.filter(v=>norm(v.vend)===norm(p.nome));
+      minhas.forEach(v=>usados.add(norm(v.vend)));
+      const total = minhas.reduce((s,v)=>s+v.valor,0);
+      const k = await chave(p.nome, p.pin);
+      batch.set(db.collection('resumos').doc(mes+'_'+k), {nome:p.nome, mes, total, metas:p.metas,
+        vendas: minhas.map(({vend,...resto})=>resto), atualizadoEm:agora});
+      linhasMsg.push(`${esc(p.nome)}: ${brl(total)} (${minhas.length})`);
+    }
+    batch.set(db.collection('publico').doc('meses'), {lista: firebase.firestore.FieldValue.arrayUnion(mes)}, {merge:true});
+    await batch.commit();
+    const sobras = [...new Set(vendas.filter(v=>!usados.has(norm(v.vend))).map(v=>v.vend))];
+    msg.innerHTML = '<span class="ok">Vendas atualizadas.</span><br>'+linhasMsg.join('<br>') +
+      (sobras.length ? `<p class="erro">Nomes na planilha que não estão na equipe (não aparecem para ninguém): ${sobras.map(esc).join(', ')}</p>` : '');
+  }catch(e){ msg.textContent='Erro ao enviar: '+e.message; }
+};
+
+carregarLista();
+</script>
+</body>
+</html>
